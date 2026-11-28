@@ -1,28 +1,36 @@
+"""Módulo de derivación de clave mediante ECDHE y HKDF."""
 import logging
 import getpass
-import os
-from cryptography.exceptions import InvalidKey
+from cryptography.exceptions import InvalidKey, AlreadyFinalized
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.asymmetric import ec
+from logger import base
 
 logger = logging.getLogger(__name__)
 
-def verify(salt: bytes) -> bytes:
+#input derive
+key = getpass.getpass("Input key:   ")
+utfs = key.encode("utf-8")
+
+#generate keys
+efimera_priv = ec.generate_private_key(ec.SECP256R1())
+efimera_pub  = efimera_priv.public_key()
+
+#peer exchange
+shared_secret = efimera_priv.exchange(ec.ECDH(), efimera_pub)
+
+@base
+def derive_key(shared_secret):
+    """Deriva una clave simétrica de 32 bytes desde el shared secret ECDH."""
     try:
-        salt = os.urandom(16)
-        info = getpass.getpass("Input key:   ")
-        utfs = info.encode("utf-8")
-        hkdf = HKDF(
+        return HKDF(
             algorithm=hashes.SHA256(),
             length=32,
-            salt=salt,
+            salt=None,
             info=utfs,
-        )
-        derv = hkdf.derive(utfs)
-        hkdf.verify(utfs, derv)
-        return derv
+        ).derive(shared_secret)
     except InvalidKey:
-        print("""
-        comprueba que la clave calculada no coincide con la
-        clave esperada.""")
-        raise
+        print("Key invalidada. Revisar parametros.")
+    except AlreadyFinalized:
+        print("Fallo inesperado en la derivación de la clave.")

@@ -69,7 +69,8 @@ def build_ca_intermedia(key_int, cert_ca, ke_yca):
         x509.CertificateBuilder()
         .subject_name(subject_int)
         .issuer_name(cert_ca.subject)
-        .public_key(
+        #.public_key(clave publica)
+        #agregar funcion de CA
 
     
 # snippet 4.3

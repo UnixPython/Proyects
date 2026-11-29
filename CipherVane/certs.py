@@ -4,7 +4,7 @@ import logging
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509 import BasicConstraints, DNSName, IPAddress
+from cryptography.x509 import BasicConstraints, CertificateBuilder, DNSName, IPAddress
 from cryptography.x509.extensions import SubjectKeyIdentifier
 from cryptography.x509.oid import NameOID
 from cryptography.x509.verification import PolicyBuilder, Store, Subject
@@ -15,16 +15,20 @@ logger = logging.getLogger(__name__)
 # snippet 4.1
 def build_ca_root(key_cert):
     """Construye la CA raíz autofirmada con ECC."""
-    key_cert = ec.generate_private_key(ec.SECP256R1))
-    subject_ca = (
+    key_cert = ec.generate_private_key(ec.SECP256R1())
+    subject = issuer = x509.Name([
+        x509.NameAttribute(NameOID.COMMON_NAME, 'Root CA'),
+    ])
+    cert = (
         x509.CertificateBuilder()
-        .subject_name(subject_ca)
+        .subject_name(subject)
+        .issuer_name(issuer)
         .public_key(key_cert.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
         .not_valid_after(
             datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650)
-            )
+        )
         .add_extension(
             x509.BasicConstraints(ca=True, path_length=None),
             critical=True,
@@ -49,12 +53,25 @@ def build_ca_root(key_cert):
         )
         .sign(key_cert, hashes.SHA256())
     )
+    return cert
 
 # snippet 4.2
-def build_ca_intermedia(clave_ca_int, cert_ca, clave_ca):
+def build_ca_intermedia(key_int, cert_ca, ke_yca):
     """Construye la CA intermedia firmada por la CA raíz."""
-    ...
+    key_int = ec.generate_private_key(ec.SECP256R1())
+    
+    subject_int = x509.Name([
+        x509.NameAttribute(NameOID.COMMON_NAME, "exchange"),
 
+    ])
+
+    cert_ca = (
+        x509.CertificateBuilder()
+        .subject_name(subject_int)
+        .issuer_name(cert_ca.subject)
+        .public_key(
+
+    
 # snippet 4.3
 def build_cert_servidor(clave_servidor, cert_ca_int, clave_ca_int):
     """Construye el certificado leaf de servidor firmado por la CA intermedia."""

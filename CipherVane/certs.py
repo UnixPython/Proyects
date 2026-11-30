@@ -1,12 +1,16 @@
 """Generación y exportación de certificados X.509 — jerarquía PKI con ECC."""
 import datetime
 import logging
+from ipaddress import ip_address
+
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509.oid import NameOID
+from cryptography.x509 import DNSName, IPAddress
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 logger = logging.getLogger(__name__)
+
 
 # snippet 4.1
 def build_ca_root(_key_cert):
@@ -50,6 +54,7 @@ def build_ca_root(_key_cert):
         .sign(key_cert, hashes.SHA256())
     )
     return cert
+
 
 # snippet 4.2
 def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
@@ -98,12 +103,72 @@ def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
         )
         .sign(key_int, hashes.SHA256())
     )
-    return ke_yka
+    return cert_ca
+
 
 # snippet 4.3
-def build_cert_servidor(clave_servidor, cert_ca_int, clave_ca_int):
+def build_cert_servidor(_key_int, cert_ca, _ke_yca):
     """Construye el certificado leaf de servidor firmado por la CA intermedia."""
-    ...
+    key_int = ec.generate_private_key(ec.SECP256R1())
+    ke_yca = x509.Name([
+        x509.NameAttribute(NameOID.COMMON_NAME, "server"),
+    ])
+
+    cert_ca = (
+        x509.CertificateBuilder()
+        .subject_name(ke_yca)
+        .issuer_name(cert_ca.subject)
+        .public_key(key_int.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
+        .not_valid_after(
+            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=365)
+        )
+        .add_extension(
+            x509.BasicConstraints(ca=False, path_length=None),
+            critical=True,
+        )
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=True,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=False,
+                crl_sign=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),
+            critical=False,
+        )
+        .add_extension(
+            x509.SubjectAlternativeName([
+                DNSName("localhost"),
+                IPAddress(ip_address("127.0.0.1")),
+            ]),
+            critical=False,
+        )
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key_int.public_key()),
+            critical=False,
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
+                cert_ca.extensions.get_extension_for_class(
+                    x509.SubjectKeyIdentifier
+                ).value
+            ),
+            critical=False,
+        )
+        .sign(key_int, hashes.SHA256())
+    )
+    return cert_ca
+
 
 # snippet 4.4
 def build_cert_cliente(clave_cliente, cert_ca_int, clave_ca_int):

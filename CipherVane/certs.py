@@ -13,9 +13,9 @@ logger = logging.getLogger(__name__)
 
 
 # snippet 4.1
-def build_ca_root(_key_cert):
+def build_ca_root(_key_int):
     """Construye la CA raíz autofirmada con ECC."""
-    key_cert = ec.generate_private_key(ec.SECP256R1())
+    key_int = ec.generate_private_key(ec.SECP256R1())
     subject = issuer = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, 'Root CA'),
     ])
@@ -23,7 +23,7 @@ def build_ca_root(_key_cert):
         x509.CertificateBuilder()
         .subject_name(subject)
         .issuer_name(issuer)
-        .public_key(key_cert.public_key())
+        .public_key(key_int.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
         .not_valid_after(
@@ -48,10 +48,10 @@ def build_ca_root(_key_cert):
             critical=True,
         )
         .add_extension(
-            x509.SubjectKeyIdentifier.from_public_key(key_cert.public_key()),
+            x509.SubjectKeyIdentifier.from_public_key(key_int.public_key()),
             critical=False,
         )
-        .sign(key_cert, hashes.SHA256())
+        .sign(key_int, hashes.SHA256())
     )
     return cert
 
@@ -61,13 +61,13 @@ def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
     """Construye la CA intermedia firmada por la CA raíz."""
     key_int = ec.generate_private_key(ec.SECP256R1())
 
-    ke_yka = x509.Name([
+    ke_yca = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "exchange"),
     ])
 
     cert_ca = (
         x509.CertificateBuilder()
-        .subject_name(ke_yka)
+        .subject_name(ke_yca)
         .issuer_name(cert_ca.subject)
         .public_key(cert_ca.public_key())
         .serial_number(x509.random_serial_number())
@@ -171,7 +171,7 @@ def build_cert_servidor(_key_int, cert_ca, _ke_yca):
 
 
 # snippet 4.4
-def build_cert_cliente(clave_cliente, cert_ca_int, clave_ca_int):
+def build_cert_cliente(_key_int, cert_ca, _ke_yca):
     """Construye el certificado leaf de cliente firmado por la CA intermedia."""
     ...
 

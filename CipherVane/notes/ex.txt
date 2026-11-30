@@ -1,0 +1,35 @@
+# 1. Importaciones necesarias
+from cryptography.hazmat.primitives import serialization, hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+# 2. Cargar tu clave privada desde bytes PEM
+# Lee tu archivo .pem privado como bytes
+with open("private_key.pem", "rb") as f:
+    pem_private_bytes = f.read()
+
+# Carga la clave privada, sin password
+private_key = serialization.load_pem_private_key(pem_private_bytes, password=None)
+
+# 3. Cargar la clave publica del otro nodo desde bytes PEM
+# Lee el archivo .pem publico del peer como bytes
+with open("peer_public_key.pem", "rb") as f:
+    pem_public_bytes = f.read()
+
+# Carga la clave publica del peer
+peer_public_key = serialization.load_pem_public_key(pem_public_bytes)
+
+# 4. Calcular el secreto compartido (Exchange)
+# Intercambio X25519 entre tu privada y su publica
+shared_key = private_key.exchange(peer_public_key)
+
+# 5. Derivar la llave simetrica final (HKDF)
+# Deriva 32 bytes con SHA256 para cifrar
+derived_key = HKDF(
+    algorithm=hashes.SHA256(),  # Algoritmo hash
+    length=32,  # Largo final: 32 bytes = 256 bits
+    salt=None,  # Sin salt
+    info=b"handshake data",  # Info de contexto del handshake
+).derive(shared_key)
+
+# Llave final lista para usar
+print(derived_key)

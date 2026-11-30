@@ -2,18 +2,14 @@
 import datetime
 import logging
 from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.x509 import BasicConstraints, CertificateBuilder, DNSName, IPAddress
-from cryptography.x509.extensions import SubjectKeyIdentifier
 from cryptography.x509.oid import NameOID
-from cryptography.x509.verification import PolicyBuilder, Store, Subject
-from ipaddress import ip_address
 
 logger = logging.getLogger(__name__)
 
 # snippet 4.1
-def build_ca_root(key_cert):
+def build_ca_root(_key_cert):
     """Construye la CA raíz autofirmada con ECC."""
     key_cert = ec.generate_private_key(ec.SECP256R1())
     subject = issuer = x509.Name([
@@ -56,7 +52,7 @@ def build_ca_root(key_cert):
     return cert
 
 # snippet 4.2
-def build_ca_intermedia(key_int, cert_ca, ke_yca):
+def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
     """Construye la CA intermedia firmada por la CA raíz."""
     key_int = ec.generate_private_key(ec.SECP256R1())
 

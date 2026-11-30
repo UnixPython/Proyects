@@ -60,18 +60,51 @@ def build_ca_intermedia(key_int, cert_ca, ke_yca):
     """Construye la CA intermedia firmada por la CA raíz."""
     key_int = ec.generate_private_key(ec.SECP256R1())
     
-    subject_int = x509.Name([
+    ke_yka = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "exchange"),
 
     ])
 
     cert_ca = (
         x509.CertificateBuilder()
-        .subject_name(subject_int)
+        .subject_name(ke_yka)
         .issuer_name(cert_ca.subject)
-        .public_key(
+        .public_key(cert_ca.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
+        .not_valid_after(
+            datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1825)
+        )
+        .add_extension(
+            x509.BasicConstraints(ca=True, path_length=0),
+            critical=True,
+        )
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=False,
+                key_encipherment=False,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=True,
+                crl_sign=True,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
+                cert_ca.extensions.get_extension_for_class(
+                    x509.SubjectKeyIdentifier
+                ).value
+            ),
+            critical=False,
+        )
+        .sign(key_int, hashes.SHA256())
+    )
+    return ke_yka
 
-    
 # snippet 4.3
 def build_cert_servidor(clave_servidor, cert_ca_int, clave_ca_int):
     """Construye el certificado leaf de servidor firmado por la CA intermedia."""

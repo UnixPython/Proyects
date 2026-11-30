@@ -59,10 +59,9 @@ def build_ca_root(key_cert):
 def build_ca_intermedia(key_int, cert_ca, ke_yca):
     """Construye la CA intermedia firmada por la CA raíz."""
     key_int = ec.generate_private_key(ec.SECP256R1())
-    
+
     ke_yka = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "exchange"),
-
     ])
 
     cert_ca = (

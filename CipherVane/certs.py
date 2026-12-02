@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 # snippet 4.1
-def build_ca_root(_key_int):
+def build_ca_root():
     """Construye la CA raíz autofirmada con ECC."""
     clave_ca = ec.generate_private_key(ec.SECP256R1())
 
@@ -60,7 +60,7 @@ def build_ca_root(_key_int):
 
 
 # snippet 4.2
-def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
+def build_ca_intermedia(cert_ca):
     """Construye la CA intermedia firmada por la CA raíz."""
     clave_ca_int = ec.generate_private_key(ec.SECP256R1())
 
@@ -114,7 +114,7 @@ def build_ca_intermedia(_key_int, cert_ca, _ke_yca):
 
 
 # snippet 4.3
-def build_cert_servidor(_key_int, cert_ca, _ke_yca):
+def build_cert_servidor(cert_ca):
     """Construye el certificado leaf de servidor firmado por la CA intermedia."""
     clave_servidor = ec.generate_private_key(ec.SECP256R1())
 
@@ -179,7 +179,7 @@ def build_cert_servidor(_key_int, cert_ca, _ke_yca):
 
 
 # snippet 4.4
-def build_cert_cliente(_key_int, cert_ca, _ke_yca):
+def build_cert_cliente(cert_ca):
     """Construye el certificado leaf de cliente firmado por la CA intermedia."""
     clave_cliente = ec.generate_private_key(ec.SECP256R1())
 

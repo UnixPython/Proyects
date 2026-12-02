@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 # snippet 4.1
 @base
-def build_ca_root(cert_ca, clave_ca):
+def build_ca_root():
     """Construye la CA raíz autofirmada con ECC."""
     clave_ca = ec.generate_private_key(ec.SECP256R1())
 
@@ -111,7 +111,7 @@ def build_ca_intermedia(cert_ca, clave_ca):
         )
         .sign(clave_ca, hashes.SHA256())
     )
-    return cert_ca_int, clave_ca
+    return cert_ca_int, clave_ca_int
 
 
 # snippet 4.3
@@ -127,7 +127,7 @@ def build_cert_servidor(cert_int, clave_int):
     cert_servidor = (
         x509.CertificateBuilder()
         .subject_name(subject_srv)
-        .issuer_name(cert_ca.subject)
+        .issuer_name(cert_int.subject)
         .public_key(clave_servidor.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
@@ -169,7 +169,7 @@ def build_cert_servidor(cert_int, clave_int):
         )
         .add_extension(
             x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
-                cert_ca.extensions.get_extension_for_class(
+                cert_int.extensions.get_extension_for_class(
                     x509.SubjectKeyIdentifier
                 ).value
             ),
@@ -186,14 +186,14 @@ def build_cert_cliente(cert_int, clave_int):
     """Construye el certificado leaf de cliente firmado por la CA intermedia."""
     clave_cliente = ec.generate_private_key(ec.SECP256R1())
 
-    subject_cli = issuer_ca = x509.Name([
+    subject_cli = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "cliente"),
     ])
 
     cert_cliente = (
         x509.CertificateBuilder()
         .subject_name(subject_cli)
-        .issuer_name(issuer_ca)
+        .issuer_name(cert_int.subject)
         .public_key(clave_cliente.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
@@ -218,7 +218,7 @@ def build_cert_cliente(cert_int, clave_int):
         )
         .add_extension(
             x509.AuthorityKeyIdentifier.from_issuer_subject_key_identifier(
-                cert_ca.extensions.get_extension_for_class(
+                cert_int.extensions.get_extension_for_class(
                     x509.SubjectKeyIdentifier
                 ).value
             ),
@@ -239,6 +239,8 @@ def escribir_cert(ruta, cert):
     """Escribe un certificado X.509 en PEM a disco."""
     with open(ruta, "wb") as f:
         f.write(cert.public_bytes(serialization.Encoding.PEM))
+        raise FileNotFoundError("Archivo no existe.")
+    raise PermissionError("Sin permisos de escritura.")
 
 @base
 def escribir_clave(ruta, clave, password=None):
@@ -253,6 +255,8 @@ def escribir_clave(ruta, clave, password=None):
             format=serialization.PrivateFormat.TraditionalOpenSSL,
             encryption_algorithm=algoritmo,
         ))
+        raise FileNotFoundError("Archivo no existe.")
+    raise PermissionError("Sin permisos de escritura.")
 
 @base
 def escribir_cadena_ca(ruta, *certs):
@@ -260,8 +264,8 @@ def escribir_cadena_ca(ruta, *certs):
     with open(ruta, "wb") as f:
         for cert in certs:
             f.write(cert.public_bytes(serialization.Encoding.PEM))
-
-
+            raise FileNotFoundError("Archivo no existe.")
+        raise PermissionError("Sin permisos de escritura.")
 # ─────────────────────────────────────────────────────────────────────────────
 # VERIFICACIÓN DE CADENA
 # ─────────────────────────────────────────────────────────────────────────────
@@ -275,7 +279,7 @@ def verificar_cadena(cert_servidor, cert_ca_int, cert_ca, dns_name):
     verifier = builder.build_server_verifier(DNSName(dns_name))
     return verifier.verify(cert_servidor, [cert_ca_int])
 
-cert_ca, clave_ca = build_ca_root(None, None)
+cert_ca, clave_ca = build_ca_root()
 cert_int, clave_int = build_ca_intermedia(cert_ca, clave_ca)
 cert_srv, clave_srv = build_cert_servidor(cert_int, clave_int)
 cert_cli, clave_cli = build_cert_cliente(cert_int, clave_int)

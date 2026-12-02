@@ -2,7 +2,7 @@
 import datetime
 import logging
 from ipaddress import ip_address
-
+from logger import base
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -14,18 +14,19 @@ logger = logging.getLogger(__name__)
 
 
 # snippet 4.1
-def build_ca_root():
+@base
+def build_ca_root(cert_ca, clave_ca):
     """Construye la CA raíz autofirmada con ECC."""
     clave_ca = ec.generate_private_key(ec.SECP256R1())
 
-    subject_ca = issuer_ca = x509.Name([
+    subject_ca = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "Mi CA Raiz"),
     ])
 
     cert_ca = (
         x509.CertificateBuilder()
         .subject_name(subject_ca)
-        .issuer_name(issuer_ca)
+        .issuer_name(subject_ca)
         .public_key(clave_ca.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
@@ -56,16 +57,16 @@ def build_ca_root():
         )
         .sign(clave_ca, hashes.SHA256())
     )
-    return cert_ca
-
+    return cert_ca, clave_ca
 
 # snippet 4.2
-def build_ca_intermedia(cert_ca):
+@base
+def build_ca_intermedia(cert_ca, clave_ca):
     """Construye la CA intermedia firmada por la CA raíz."""
     clave_ca_int = ec.generate_private_key(ec.SECP256R1())
 
-    subject_int = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, "Mi CA Intermedia"),
+    subject_int =  x509.Name([
+        x509.NameAttribute(NameOID.COMMON_NAME, "exhange"),
     ])
 
     cert_ca_int = (
@@ -108,13 +109,14 @@ def build_ca_intermedia(cert_ca):
             ),
             critical=False,
         )
-        .sign(clave_ca_int, hashes.SHA256())
+        .sign(clave_ca, hashes.SHA256())
     )
-    return cert_ca_int
+    return cert_ca_int, clave_ca
 
 
 # snippet 4.3
-def build_cert_servidor(cert_ca):
+@base
+def build_cert_servidor(cert_int, clave_int):
     """Construye el certificado leaf de servidor firmado por la CA intermedia."""
     clave_servidor = ec.generate_private_key(ec.SECP256R1())
 
@@ -173,24 +175,25 @@ def build_cert_servidor(cert_ca):
             ),
             critical=False,
         )
-        .sign(clave_servidor, hashes.SHA256())
+        .sign(clave_int, hashes.SHA256())
     )
-    return cert_servidor
+    return cert_servidor, clave_servidor
 
 
 # snippet 4.4
-def build_cert_cliente(cert_ca):
+@base
+def build_cert_cliente(cert_int, clave_int):
     """Construye el certificado leaf de cliente firmado por la CA intermedia."""
     clave_cliente = ec.generate_private_key(ec.SECP256R1())
 
-    subject_cli = x509.Name([
+    subject_cli = issuer_ca = x509.Name([
         x509.NameAttribute(NameOID.COMMON_NAME, "cliente"),
     ])
 
     cert_cliente = (
         x509.CertificateBuilder()
         .subject_name(subject_cli)
-        .issuer_name(cert_ca.subject)
+        .issuer_name(issuer_ca)
         .public_key(clave_cliente.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(datetime.datetime.now(datetime.timezone.utc))
@@ -221,9 +224,9 @@ def build_cert_cliente(cert_ca):
             ),
             critical=False,
         )
-        .sign(clave_cliente, hashes.SHA256())
+        .sign(clave_int, hashes.SHA256())
     )
-    return cert_cliente
+    return cert_cliente, clave_cliente
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -231,11 +234,13 @@ def build_cert_cliente(cert_ca):
 # ─────────────────────────────────────────────────────────────────────────────
 
 # snippet 4.5
+@base
 def escribir_cert(ruta, cert):
     """Escribe un certificado X.509 en PEM a disco."""
     with open(ruta, "wb") as f:
         f.write(cert.public_bytes(serialization.Encoding.PEM))
 
+@base
 def escribir_clave(ruta, clave, password=None):
     """Escribe una clave privada en PEM a disco, con o sin passphrase."""
     algoritmo = (
@@ -249,6 +254,7 @@ def escribir_clave(ruta, clave, password=None):
             encryption_algorithm=algoritmo,
         ))
 
+@base
 def escribir_cadena_ca(ruta, *certs):
     """Escribe la cadena de CA (intermedia + raíz) concatenada en un solo PEM."""
     with open(ruta, "wb") as f:
@@ -261,9 +267,28 @@ def escribir_cadena_ca(ruta, *certs):
 # ─────────────────────────────────────────────────────────────────────────────
 
 # snippet 4.6
+@base
 def verificar_cadena(cert_servidor, cert_ca_int, cert_ca, dns_name):
     """Verifica la cadena X.509 completa contra la CA raíz."""
     store    = Store([cert_ca])
     builder  = PolicyBuilder().store(store)
     verifier = builder.build_server_verifier(DNSName(dns_name))
     return verifier.verify(cert_servidor, [cert_ca_int])
+
+cert_ca, clave_ca = build_ca_root(None, None)
+cert_int, clave_int = build_ca_intermedia(cert_ca, clave_ca)
+cert_srv, clave_srv = build_cert_servidor(cert_int, clave_int)
+cert_cli, clave_cli = build_cert_cliente(cert_int, clave_int)
+
+escribir_cert("ca_root.pem", cert_ca)
+escribir_clave("ca_root_key.pem", clave_ca)
+escribir_cert("ca_int.pem", cert_int)
+escribir_clave("ca_int_key.pem", clave_int)
+escribir_cert("server.pem", cert_srv)
+escribir_clave("server_key.pem", clave_srv)
+escribir_cert("client.pem", cert_cli)
+escribir_clave("client_key.pem", clave_cli)
+escribir_cadena_ca("chain.pem", cert_int, cert_ca)
+
+verificar_cadena(cert_srv, cert_int, cert_ca, "localhost")
+print("CADENA OK")

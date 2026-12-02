@@ -234,13 +234,20 @@ def build_cert_cliente(cert_int, clave_int):
 # ─────────────────────────────────────────────────────────────────────────────
 
 # snippet 4.5
+
 @base
 def escribir_cert(ruta, cert):
     """Escribe un certificado X.509 en PEM a disco."""
-    with open(ruta, "wb") as f:
-        f.write(cert.public_bytes(serialization.Encoding.PEM))
-        raise FileNotFoundError("Archivo no existe.")
-    raise PermissionError("Sin permisos de escritura.")
+    try:
+        with open(ruta, "wb") as f:
+            f.write(cert.public_bytes(serialization.Encoding.PEM))
+    except FileNotFoundError:
+        logger.error("La carpeta de destino no existe: %s", ruta)
+        raise
+    except PermissionError:
+        logger.error("Sin permisos de escritura en: %s", ruta)
+        raise
+
 
 @base
 def escribir_clave(ruta, clave, password=None):
@@ -249,23 +256,35 @@ def escribir_clave(ruta, clave, password=None):
         serialization.BestAvailableEncryption(password)
         if password else serialization.NoEncryption()
     )
-    with open(ruta, "wb") as f:
-        f.write(clave.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.TraditionalOpenSSL,
-            encryption_algorithm=algoritmo,
-        ))
-        raise FileNotFoundError("Archivo no existe.")
-    raise PermissionError("Sin permisos de escritura.")
+    try:
+        with open(ruta, "wb") as f:
+            f.write(clave.private_bytes(
+                encoding=serialization.Encoding.PEM,
+                format=serialization.PrivateFormat.TraditionalOpenSSL,
+                encryption_algorithm=algoritmo,
+            ))
+    except FileNotFoundError:
+        logger.error("La carpeta de destino no existe: %s", ruta)
+        raise
+    except PermissionError:
+        logger.error("Sin permisos de escritura en: %s", ruta)
+        raise
+
 
 @base
 def escribir_cadena_ca(ruta, *certs):
     """Escribe la cadena de CA (intermedia + raíz) concatenada en un solo PEM."""
-    with open(ruta, "wb") as f:
-        for cert in certs:
-            f.write(cert.public_bytes(serialization.Encoding.PEM))
-            raise FileNotFoundError("Archivo no existe.")
-        raise PermissionError("Sin permisos de escritura.")
+    try:
+        with open(ruta, "wb") as f:
+            for cert in certs:
+                f.write(cert.public_bytes(serialization.Encoding.PEM))
+    except FileNotFoundError:
+        logger.error("La carpeta de destino no existe: %s", ruta)
+        raise
+    except PermissionError:
+        logger.error("Sin permisos de escritura en: %s", ruta)
+        raise
+
 # ─────────────────────────────────────────────────────────────────────────────
 # VERIFICACIÓN DE CADENA
 # ─────────────────────────────────────────────────────────────────────────────
@@ -279,20 +298,28 @@ def verificar_cadena(cert_servidor, cert_ca_int, cert_ca, dns_name):
     verifier = builder.build_server_verifier(DNSName(dns_name))
     return verifier.verify(cert_servidor, [cert_ca_int])
 
-cert_ca, clave_ca = build_ca_root()
-cert_int, clave_int = build_ca_intermedia(cert_ca, clave_ca)
-cert_srv, clave_srv = build_cert_servidor(cert_int, clave_int)
-cert_cli, clave_cli = build_cert_cliente(cert_int, clave_int)
 
-escribir_cert("ca_root.pem", cert_ca)
-escribir_clave("ca_root_key.pem", clave_ca)
-escribir_cert("ca_int.pem", cert_int)
-escribir_clave("ca_int_key.pem", clave_int)
-escribir_cert("server.pem", cert_srv)
-escribir_clave("server_key.pem", clave_srv)
-escribir_cert("client.pem", cert_cli)
-escribir_clave("client_key.pem", clave_cli)
-escribir_cadena_ca("chain.pem", cert_int, cert_ca)
+# ─────────────────────────────────────────────────────────────────────────────
+# ORQUESTACIÓN PKI
+# ─────────────────────────────────────────────────────────────────────────────
 
-verificar_cadena(cert_srv, cert_int, cert_ca, "localhost")
-print("CADENA OK")
+@base
+def generar_pki():
+    """Genera la jerarquía PKI completa y escribe los archivos PEM a disco."""
+    cert_ca, clave_ca   = build_ca_root()
+    cert_int, clave_int = build_ca_intermedia(cert_ca, clave_ca)
+    cert_srv, clave_srv = build_cert_servidor(cert_int, clave_int)
+    cert_cli, clave_cli = build_cert_cliente(cert_int, clave_int)
+
+    escribir_cert("ca_root.pem", cert_ca)
+    escribir_clave("ca_root_key.pem", clave_ca)
+    escribir_cert("ca_int.pem", cert_int)
+    escribir_clave("ca_int_key.pem", clave_int)
+    escribir_cert("server.pem", cert_srv)
+    escribir_clave("server_key.pem", clave_srv)
+    escribir_cert("client.pem", cert_cli)
+    escribir_clave("client_key.pem", clave_cli)
+    escribir_cadena_ca("chain.pem", cert_int, cert_ca)
+
+    verificar_cadena(cert_srv, cert_int, cert_ca, "localhost")
+    logger.info("PKI generada y verificada correctamente.")

@@ -23,6 +23,10 @@ def encrypt_oqs():
             # TO-DO: agrega funcion variable.verify(parametro1, parametro2, key)
             verify = verf.verify(mess, signature, gen)
             return verify
+    
+    except KeyboardInterrupt:
+        print("Proceso cancelado.")
+        logger.info("El usuario canceló el proceso.")
 
     except ValueError:
         print("Error inesperado.")

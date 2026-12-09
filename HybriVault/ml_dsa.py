@@ -1,34 +1,44 @@
+"""Modulo para firmar mensajes con ML-DSA-65 post-cuantico."""
 import logging
 import oqs
 
 logger = logging.getLogger(__name__)
 
-def encrypt_oqs():
+def encrypt_oqs(mess: bytes) -> tuple[bytes, bytes, bool]:
+    """Firma un mensaje con ML-DSA-65.
+
+    Args:
+        mess: Mensaje en bytes a firmar.
+
+    Returns:
+        Una tupla con (firma, llave_publica, es_valida).
+    """
     try:
         nist = "ML-DSA-65"
-        mess = input("Mensage: ").encode("utf-8")
 
         with oqs.Signature(nist) as signer, oqs.Signature(nist) as verf:
             print(f"Detalles de asignatura: {signer}")
 
-            # Genera gen post cuántica
+            # Genera llave post cuantica
             # Siempre usar misma variable
             gen = signer.generate_keypair()
             print("Key: ", gen)
 
-            # Crea signatura al mensaje
+            # Crea firma al mensaje
             signature = signer.sign(mess)
 
-            # Verificación post cuántica
-            # TO-DO: agrega funcion variable.verify(parametro1, parametro2, key)
+            # Verificacion post cuantica
             verify = verf.verify(mess, signature, gen)
-            return verify
-    
+            print(f"Verificacion: {verify}")
+
+            return signature, gen, verify
+
     except KeyboardInterrupt:
         print("Proceso cancelado.")
-        logger.info("El usuario canceló el proceso.")
+        logger.info("El usuario cancelo el proceso.")
+        return b"", b"", False
 
     except ValueError:
         print("Error inesperado.")
-
-encrypt_oqs()
+        logger.error("Error de valor en ML-DSA.")
+        return b"", b"", False

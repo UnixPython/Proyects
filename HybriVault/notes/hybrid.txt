@@ -1,0 +1,45 @@
+## Qué necesita hybrid_kem.py para un intercambio real
+
+Un intercambio tiene **dos partes** (cliente y servidor) que terminan con la misma llave. Tu código actual hace todo en una sola parte: el X25519 se intercambia consigo mismo y nunca hay `decap_secret`.
+
+---
+
+## Flujo
+
+| Paso | Quién | Qué hace | Qué envía |
+|---|---|---|---|
+| 1 | Servidor | genera un par X25519 y un par ML-KEM-768 | `x25519_pub` (32 B) + `kem_pub` (1184 B) |
+| 2 | Cliente | genera su X25519 efímero y calcula `ss_x` con la pública del servidor. Hace `encap_secret(kem_pub)` y obtiene `ct` y `ss_pq` | `x25519_pub` del cliente (32 B) + `ct` (1088 B) |
+| 3 | Servidor | calcula `ss_x` con la pública del cliente y `decap_secret(ct)` para obtener `ss_pq` | nada |
+| 4 | Ambos | `HKDF(ss_x ‖ ss_pq)` | |
+
+Si todo está bien, las dos llaves de 32 bytes son idénticas.
+
+---
+
+## Funciones mínimas
+
+| Función | Entra | Sale |
+|---|---|---|
+| `server_keygen` | nada | claves públicas en bytes + lo que el servidor guarda en privado |
+| `client_encap` | las dos públicas del servidor | pública X25519 del cliente, `ct` y la llave derivada |
+| `server_decap` | pública del cliente y `ct` | la llave derivada |
+| `derive_key` | `ss_x`, `ss_pq` | 32 bytes |
+
+`derive_key` se usa en los dos lados, y es donde pones el HKDF.
+
+---
+
+## Imports que te faltan
+
+- `X25519PublicKey` y `serialization` (de `cryptography`), para pasar una clave pública a bytes (`Raw`) y reconstruirla con `from_public_bytes`. Sin esto no puedes "enviarla".
+- `AlreadyFinalized` sobra: `derive()` en un HKDF nuevo no lo lanza.
+
+---
+
+## Detalles que importan
+
+- **El orden de la concatenación** (`ss_x` y luego `ss_pq`) tiene que ser el mismo en ambos lados.
+- **`info` es una constante fija**, por ejemplo una etiqueta de versión del protocolo. Quita el `input()`.
+- **El servidor necesita conservar la clave privada ML-KEM** entre el paso 1 y el 3. Tienes dos opciones: mantener vivo el objeto `KeyEncapsulation`, o exportar la secreta con `export_secret_key()` y reabrirla pasándola al constructor.
+- Para el test: `server_key == client_key`, y que dos ejecuciones den llaves distintas entre sí.

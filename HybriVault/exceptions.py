@@ -33,5 +33,5 @@ class BaseExcept(Exception):
         """Define qué se muestra en la consola interactiva, listas o logs de depuración."""
         return f"<{self.__class__.__name__} msg={self.msg!r} file={self.file_name!r}>"
 
-class InvalidGen(BaseExcept):
+class InvalidGen(ImportError):
     """Error generación invalida."""

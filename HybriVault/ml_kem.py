@@ -2,8 +2,7 @@
 
 import logging
 import oqs
-from exceptions import InvalidGen
-                                                                       #globals
+
 logger = logging.getLogger(__name__)
 ML = "ML-KEM-768"
 
@@ -17,8 +16,8 @@ def generate():
                 shared_client = client.decap_secret(cipher)
                 logger.info("Key generate successfully!")
                 return shared_client
-    except InvalidGen as e:
-        print("Generación invalida.")
+    except NameError as e:
+        print("Valores OQS fallarón.")
         logger.warning("Invalid generation keys")
         e.add_note("""
         Please install: pip install liboqs-python.
@@ -31,3 +30,5 @@ def generate():
 
         config: export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/lib""")
         raise
+
+generate()
